@@ -1,0 +1,28 @@
+{
+	"schemaVersion": 1,
+	"id": "neptunium",
+	"version": "${version}",
+	"name": "Neptunium",
+	"description": "Keeps the game smooth on low-end devices by adapting the resolution, view and detail of the world to what the device can handle. Made to be used together with Sodium and Lithium.",
+	"authors": ["SwordSt0ne"],
+	"contact": {
+		"sources": "https://github.com/SwordSt0ne/Neptunium",
+		"issues": "https://github.com/SwordSt0ne/Neptunium/issues"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"modmenu": ["dev.neptunium.compat.ModMenuCompat"],
+		"sodium:config_api_user": ["dev.neptunium.compat.SodiumCompat"]
+	},
+	"mixins": ["neptunium.mixins.json"],
+	"depends": {
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "${minecraft_version}",
+		"java": ">=21"
+	},
+	"recommends": {
+		"sodium": "*",
+		"lithium": "*"
+	}
+}

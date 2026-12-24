@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "neptunium-benchmark",
+	"version": "1.0.0",
+	"name": "Neptunium Benchmark",
+	"description": "Development-only frame time benchmark. Not part of the released mod.",
+	"license": "MIT",
+	"environment": "client",
+	"mixins": ["neptunium-benchmark.mixins.json"],
+	"depends": {"minecraft": "~1.21.11"}
+}

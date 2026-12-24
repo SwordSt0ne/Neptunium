@@ -1,0 +1,153 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+}
+
+version = "${project.mod_version}+mc${project.minecraft_version}"
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter {
+			includeGroup 'maven.modrinth'
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Loads the translations. Sodium and Fabric API contain these too, in which case Fabric Loader picks the newest one.
+	// The resource loader needs the base module, but doesn't declare it.
+	include modImplementation(fabricApi.module('fabric-api-base', project.fabric_api_version))
+	include modImplementation(fabricApi.module('fabric-resource-loader-v1', project.fabric_api_version))
+
+	// Only the public APIs of these are used, and only if they are installed
+	modCompileOnly "maven.modrinth:modmenu:${project.modmenu_version}"
+	modCompileOnly "maven.modrinth:sodium:${project.sodium_version}"
+	modCompileOnly "maven.modrinth:iris:${project.iris_version}"
+
+	testImplementation platform('org.junit:junit-bom:5.13.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+	def properties = [
+		version          : project.version,
+		loader_version   : project.min_loader_version,
+		minecraft_version: project.minecraft_version,
+	]
+	inputs.properties(properties)
+	filesMatching('fabric.mod.json') {
+		expand(properties)
+	}
+
+	// In the released mod, a feature that doesn't work with some other mod is left out instead of crashing the game.
+	// With -PstrictMixins such a problem crashes it, so that testing with other mods actually finds it.
+	def strictMixins = project.hasProperty('strictMixins')
+	inputs.property('strictMixins', strictMixins)
+	if (strictMixins) {
+		filesMatching('neptunium.mixins.json') {
+			filter { it.replace('"defaultRequire": 0', '"defaultRequire": 1') }
+		}
+	}
+}
+
+test {
+	useJUnitPlatform()
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 21
+}
+
+jar {
+	from('LICENSE')
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Benchmark: a separate, development-only mod. It is never included in the released jar.
+//
+//   ./gradlew benchmark                      Neptunium on its own
+//   ./gradlew benchmark -PwithoutNeptunium   the same scenes without Neptunium
+//   ./gradlew benchmark -PbenchMods=sodium,lithium
+// ---------------------------------------------------------------------------------------------------------------
+sourceSets {
+	benchmark {
+		compileClasspath += main.compileClasspath
+		runtimeClasspath += main.runtimeClasspath
+	}
+}
+
+tasks.register('benchmarkDevJar', Jar) {
+	from sourceSets.benchmark.output
+	archiveClassifier = 'benchmark-dev'
+	destinationDirectory = layout.buildDirectory.dir('devlibs')
+}
+
+tasks.register('benchmarkJar', net.fabricmc.loom.task.RemapJarTask) {
+	dependsOn benchmarkDevJar
+	inputFile = benchmarkDevJar.archiveFile
+	archiveClassifier = 'benchmark'
+	destinationDirectory = layout.buildDirectory.dir('benchmark')
+	addNestedDependencies = false
+}
+
+configurations {
+	benchMods {
+		transitive = false
+	}
+}
+
+// Modrinth version IDs, because version numbers aren't always unique between Minecraft versions
+def benchModVersions = [
+	'badoptimizations': 'v0MMPMmh', // 3.0.1
+	'cloth-config'    : 'H5PKdRcX', // 21.11, needed by moreculling
+	'dynamic-fps'     : 'Fab7e5Th', // 3.11.6
+	'entityculling'   : 'TEVSrwME', // 1.12.3
+	'fabric-api'      : 'aBAd8A8F', // 0.141.7
+	'ferrite-core'    : 'Ii0gP3D8', // 8.2.0
+	'immediatelyfast' : 'H6kGSQ5g', // 1.14.4
+	'iris'            : 'ka9PDlsN', // 1.10.8
+	'lithium'         : 'Ow7wA0kG', // 0.21.4
+	'modmenu'         : 'fgxpDAZu', // 17.1.0-beta.2
+	'moreculling'     : 'wOzykoLV', // 1.6.2
+	'sodium'          : 'YDluZZCl', // 0.8.15
+	'sodium-extra'    : 'FHJKuXxl', // 0.9.6
+]
+
+dependencies {
+	(findProperty('benchMods') ?: '').toString().split(',').findAll { it }.each {
+		benchMods "maven.modrinth:${it}:${benchModVersions[it]}"
+	}
+}
+
+tasks.register('benchmark', net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+	// Loom adds the mod itself by default, so the list has to be replaced to be able to leave it out
+	mods.setFrom(project.hasProperty('withoutNeptunium') ? [] : [remapJar])
+	mods.from(benchmarkJar)
+	mods.from(configurations.benchMods)
+	useXVFB = false
+	runDir = file("run/${findProperty('benchDir') ?: 'benchmark'}")
+	jvmArgs.addAll('-Xmx3G')
+	jvmArgs.addAll((findProperty('benchJvmArgs') ?: '').toString().split(' ').findAll { it } as List)
+	programArgs.addAll('--width', (findProperty('benchWidth') ?: '1280').toString(), '--height', (findProperty('benchHeight') ?: '720').toString())
+}
