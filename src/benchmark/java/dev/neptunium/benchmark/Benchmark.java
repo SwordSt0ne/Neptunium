@@ -176,6 +176,8 @@ public final class Benchmark {
 				command(minecraft, "time set midnight");
 			}
 			case "resize" -> minecraft.getWindow().setWindowed(900, 500);
+			case "unfocused" -> minecraft.setWindowActive(false);
+			case "focused" -> minecraft.setWindowActive(true);
 			case "reload" -> minecraft.reloadResourcePacks();
 			case "f3" -> minecraft.debugEntries.setOverlayVisible(true);
 			case "options" -> openScreen(minecraft, "dev.neptunium.gui.NeptuniumOptionsScreen");
