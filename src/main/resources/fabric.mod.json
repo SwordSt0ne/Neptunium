@@ -10,6 +10,7 @@
 		"issues": "https://github.com/SwordSt0ne/Neptunium/issues"
 	},
 	"license": "MIT",
+	"icon": "assets/neptunium/icon.png",
 	"environment": "client",
 	"mixins": ["neptunium.mixins.json"],
 	"depends": {
