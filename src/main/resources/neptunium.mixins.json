@@ -5,16 +5,18 @@
 	"plugin": "dev.neptunium.mixin.NeptuniumMixinPlugin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
-		"BlockEntityRenderDispatcherMixin",
+		"ChunkAccessMixin",
+		"ChunkHolderMixin",
+		"ChunkMapMixin",
 		"ClientLevelMixin",
-		"DebugEntrySimplePerformanceImpactorsMixin",
-		"EntityRendererMixin",
-		"FramerateLimitTrackerMixin",
-		"GameRendererMixin",
-		"LevelRendererMixin",
-		"MinecraftMixin",
-		"ParticleEngineMixin",
-		"VideoSettingsScreenMixin"
+		"LevelChunkMixin",
+		"LightSectionStorageMixin",
+		"ListenerAndPacketAccessor",
+		"PacketProcessorMixin",
+		"PalettedContainerFactoryMixin",
+		"SerializableChunkDataMixin",
+		"ThreadedLevelLightEngineMixin",
+		"UtilMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

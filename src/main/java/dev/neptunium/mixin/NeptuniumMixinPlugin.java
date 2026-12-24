@@ -1,23 +1,19 @@
 package dev.neptunium.mixin;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import net.fabricmc.loader.api.FabricLoader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
-/** Leaves out the features that another installed mod already provides. */
+/** Allows to turn off single features for troubleshooting, for example {@code -Dneptunium.disable=Util,ClientLevel}. */
 public final class NeptuniumMixinPlugin implements IMixinConfigPlugin {
-	private static final Map<String, String> PROVIDED_BY = Map.of(
-		"FramerateLimitTrackerMixin", "dynamic_fps"
-	);
+	private static final Set<String> DISABLED = Set.of(System.getProperty("neptunium.disable", "").split(","));
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-		String mod = PROVIDED_BY.get(mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1));
-		return mod == null || !FabricLoader.getInstance().isModLoaded(mod);
+		String name = mixinClassName.substring(mixinClassName.lastIndexOf('.') + 1);
+		return !DISABLED.contains(name.replaceFirst("Mixin$", ""));
 	}
 
 	@Override

@@ -1,72 +1,90 @@
 # Neptunium
 
-A client-side Fabric mod for Minecraft 1.21.11 that keeps the game smooth on low-end devices. It is made to be used
-**together with** [Sodium](https://modrinth.com/mod/sodium) and [Lithium](https://modrinth.com/mod/lithium): they make
-the game do the same work faster, Neptunium makes sure that there is only as much work as your device can handle.
-
-If your device reaches the target frame rate (60 FPS by default), the game looks exactly like it does without the mod.
+A client-side Fabric mod for Minecraft 1.21.11 that reduces stutters while chunks are loading. The game looks exactly the
+same with it. It is made for low-end devices, and to be used **together with**
+[Sodium](https://modrinth.com/mod/sodium) and [Lithium](https://modrinth.com/mod/lithium).
 
 ## What it does
 
-**Adaptive quality.** Neptunium measures how long the CPU and the GPU take for each frame. While the target frame rate
-can't be reached, it finds out what is holding the game back and lowers that first:
+While you explore, the game has to fit the work for new chunks in between the frames. Whenever that takes too long, you
+notice a stutter. Neptunium changes four things about that:
 
-| Bottleneck | What is lowered |
-| --- | --- |
-| Pixels (weak or integrated GPU) | Resolution of the world. The interface and your hand stay sharp, and the image is sharpened after upscaling. |
-| Terrain (weak GPU, large view distance) | Distance of the fog. Sodium skips chunks that are hidden by it. Nothing is reloaded, unlike when changing the render distance. |
-| CPU | Distance of entities and block entities, number of particles |
+- **Spreads chunks over several frames.** The server sends chunks in batches, and the game applies a whole batch before it
+  renders the next frame. Neptunium gives this work, and the work for the light of new chunks, a time limit per frame. The
+  limit grows if chunks start to pile up, so they don't load slower.
+- **Creates less garbage.** Java regularly has to pause the game to clean up memory. The light engine copies a list of all
+  loaded chunk sections every time that any of them changes. Neptunium only copies the parts that have changed. It also
+  remembers how blocks and biomes are decoded when chunks are read from the disk.
+- **Doesn't save unchanged chunks** (singleplayer). The game writes every chunk back to the disk right after loading it,
+  even if nothing has changed. Neptunium only skips chunks that are the same as on the disk.
+- **Gives rendering priority.** The game only prefers rendering over background work if the CPU has more than 4 cores.
+  Neptunium lowers the priority of the background work on all devices. This has an effect on Windows. On Linux, Java
+  ignores priorities by default.
 
-Quality comes back step by step as soon as there is room for it. Players and hostile mobs always keep their vanilla
-distance, because not seeing them would be a disadvantage.
-
-**Fixed limits.** Every limit can also be set by hand: resolution, entity and block entity distance, number of
-particles, and how often blocks spawn ambient effects.
-
-**Unfocused FPS.** The frame rate is limited to 15 FPS while you are in another window.
+There are no options, because there is nothing to trade off.
 
 ## Results
 
-Average FPS on top of Sodium 0.8.15 and Lithium 0.21.4, at 1280x720 and a render distance of 8:
+Frames that took longer than 20 ms within 15 seconds, on top of Sodium 0.8.15 and Lithium 0.21.4 (average of 3 runs):
 
-| Scene | Without Neptunium | Default options | Potato preset |
-| --- | --- | --- | --- |
-| Terrain | 7.9 - 9.0 | 16.3 (1.9x) | 19.8 (2.4x) |
-| 350 mobs | 7.3 - 7.9 | 14.7 (1.9x) | 17.9 (2.3x) |
-| Particles | 6.8 - 7.3 | 16.1 (2.3x) | 18.3 (2.6x) |
+| Scene | Without Neptunium | With Neptunium |
+| --- | --- | --- |
+| Flying at 33 blocks per second | 48 | 18 |
+| After teleporting to unloaded terrain | 31 | 15 |
 
-This was measured with a software renderer (Mesa llvmpipe on 4 cores), which behaves like an extremely slow GPU. Expect
-gains like these where the GPU is the bottleneck, as it is on most devices with integrated graphics. They will be
-smaller if the CPU is the bottleneck, and there is nothing to gain if your device already reaches the target.
+Without Sodium and Lithium, it's 73 and 37 while flying, and 35 and 13 after teleporting (average of 2 runs).
 
-Without Sodium the gains are smaller, because the terrain can't be reduced: 1.2x to 1.6x in the last two scenes.
+On the same route, the game wrote 3885 chunks to the disk without Neptunium, and 2 with it. Chunks were ready to be rendered
+at the same time or slightly earlier.
 
-You can repeat this with `./gradlew benchmark -PbenchMods=sodium,lithium`, and with `-PwithoutNeptunium` to compare.
+This was measured in singleplayer, with a render distance of 16, a limit of 60 FPS and 2 GB of memory. To imitate a slow
+CPU, the game only got 2 cores and Java's basic compiler. Thread priorities were turned on, as they are on Windows. The drawing itself was left out, so the results don't
+depend on the GPU. If your GPU is too slow for the game, this mod won't change that.
+
+**Where it doesn't help:** generating new terrain in singleplayer. That creates much more garbage than loading it. The
+garbage collector below does help with that.
+
+## Recommended: change the garbage collector
+
+Most of the remaining stutters are pauses of Java's default garbage collector, which a mod can't replace. You can, in the
+settings of your launcher. Replace the JVM arguments with these:
+
+```
+-Xmx2G -XX:+UseZGC -XX:+ZGenerational
+```
+
+In the same scenes, the average time that the game was stuck changed like this:
+
+| Scene | Default, without Neptunium | Default, with Neptunium | ZGC, without Neptunium | ZGC, with Neptunium |
+| --- | --- | --- | --- | --- |
+| Flying | 240 ms | 138 ms | 81 ms | 29 ms |
+| After teleporting | 185 ms | 132 ms | 180 ms | 62 ms |
+
+While generating new terrain, it went down from about 500 ms to 70 ms within 40 seconds, with and without Neptunium.
+
+ZGC needs more memory and CPU time in the background. Go back to the old arguments if the game gets slower or runs out of
+memory.
 
 ## Installation
 
-Install [Fabric Loader](https://fabricmc.net/use/) 0.18.4 or newer and put the jar into your `mods` folder. Fabric API
-isn't needed. Sodium and Lithium aren't required, but you should use them.
-
-The options are in the video settings, with and without Sodium, and in [Mod Menu](https://modrinth.com/mod/modmenu).
-Start with one of the presets:
-
-- **Quality** stays close to vanilla, even if the target can't be reached
-- **Balanced** is the default
-- **Potato** is for devices that struggle to run the game at all, and always looks worse than vanilla
-
-The F3 screen shows the quality that is currently used.
+Install [Fabric Loader](https://fabricmc.net/use/) 0.18.4 or newer and put the jar into your `mods` folder. Nothing else is
+required. On servers, it works without being installed there.
 
 ## Compatibility
 
-Tested with all of these installed at once: Sodium, Sodium Extra, Lithium, FerriteCore, EntityCulling, ImmediatelyFast,
-MoreCulling, BadOptimizations, Dynamic FPS, Iris, Mod Menu and Fabric API.
+Tested together with Sodium, Sodium Extra, Lithium, C2ME, ScalableLux, FerriteCore, EntityCulling, ImmediatelyFast,
+MoreCulling, BadOptimizations, Dynamic FPS, ThreadTweak, Iris, Mod Menu and Fabric API.
 
-- **Iris:** the resolution isn't scaled while a shader pack is active. Use the render scale of the shader pack instead.
-- **Dynamic FPS:** takes care of the frame rate in the background, Neptunium's own limit is turned off.
-- **Without Sodium:** the distance of the fog isn't changed, because vanilla renders the terrain behind it anyway.
+If you suspect that one of the features causes a problem, you can turn it off with a JVM argument that lists the affected
+mixins, for example `-Dneptunium.disable=PacketProcessor,ClientLevel`:
 
-Outlines of glowing entities look thicker while the resolution is lowered.
+| Feature | Mixins |
+| --- | --- |
+| Time limit for chunks and light | `PacketProcessor,ClientLevel` |
+| Light engine | `LightSectionStorage` |
+| Decoding blocks and biomes | `PalettedContainerFactory` |
+| Not saving unchanged chunks | `SerializableChunkData` |
+| Priority of background work | `Util` |
 
 ## Building
 
@@ -74,7 +92,7 @@ Outlines of glowing entities look thicker while the resolution is lowered.
 ./gradlew build
 ```
 
-The jar is in `build/libs`. The options for testing with other mods are described in `build.gradle`.
+The jar is in `build/libs`. The benchmark is described in `build.gradle`.
 
 ## License
 
