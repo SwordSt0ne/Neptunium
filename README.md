@@ -38,8 +38,9 @@ On the same route, the game wrote 3885 chunks to the disk without Neptunium, and
 at the same time or slightly earlier.
 
 This was measured in singleplayer, with a render distance of 16, a limit of 60 FPS and 2 GB of memory. To imitate a slow
-CPU, the game only got 2 cores and Java's basic compiler. Thread priorities were turned on, as they are on Windows. The drawing itself was left out, so the results don't
-depend on the GPU. If your GPU is too slow for the game, this mod won't change that.
+CPU, the game only got 2 cores and Java's basic compiler. Thread priorities were turned on, as they are on Windows. The
+drawing itself was left out, so the results don't depend on the GPU. If your GPU is too slow for the game, this mod won't
+change that.
 
 **Where it doesn't help:** generating new terrain in singleplayer. That creates much more garbage than loading it. The
 garbage collector below does help with that.
@@ -68,11 +69,11 @@ memory.
 ## Installation
 
 Install [Fabric Loader](https://fabricmc.net/use/) 0.18.4 or newer and put the jar into your `mods` folder. Nothing else is
-required. On servers, it works without being installed there.
+required. Servers don't need it.
 
 ## Compatibility
 
-Tested together with Sodium, Sodium Extra, Lithium, C2ME, ScalableLux, FerriteCore, EntityCulling, ImmediatelyFast,
+Tested in several combinations with Sodium, Sodium Extra, Lithium, C2ME, ScalableLux, FerriteCore, EntityCulling, ImmediatelyFast,
 MoreCulling, BadOptimizations, Dynamic FPS, ThreadTweak, Iris, Mod Menu and Fabric API.
 
 If you suspect that one of the features causes a problem, you can turn it off with a JVM argument that lists the affected
