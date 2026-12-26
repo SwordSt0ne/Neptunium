@@ -6,11 +6,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 class FrameBudgetTest {
+	private static final long MILLISECOND = 1_000_000L;
+
 	private final FrameBudget budget = new FrameBudget(10L);
+	private long now;
+	private long frameLength = 16 * MILLISECOND;
 
 	/** Works on tasks that take the given time until the budget is exhausted, and returns how many were done. */
 	private int frame(int tasks, long nanosPerTask) {
-		this.budget.beginFrame();
+		this.now += this.frameLength;
+		this.budget.beginFrame(this.now);
 		int done = 0;
 		while (done < tasks && this.budget.allowsMore()) {
 			this.budget.spend(nanosPerTask);
@@ -52,6 +57,25 @@ class FrameBudgetTest {
 		}
 
 		assertEquals(5, this.frame(100, 2L));
+	}
+
+	@Test
+	void isUnlimitedAtAVeryLowFrameRate() {
+		this.frame(0, 2L);
+		this.frame(0, 2L);
+		this.frameLength = 1000 * MILLISECOND;
+		this.frame(0, 2L);
+		assertEquals(1000, this.frame(1000, 2L));
+	}
+
+	@Test
+	void doesNotGrowAfterASingleLongFrame() {
+		this.frame(0, 2L);
+		this.frame(0, 2L);
+		this.frameLength = 1000 * MILLISECOND;
+		assertEquals(5, this.frame(5, 2L));
+		this.frameLength = 16 * MILLISECOND;
+		assertEquals(5, this.frame(20, 2L));
 	}
 
 	@Test

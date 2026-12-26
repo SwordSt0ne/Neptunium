@@ -10,7 +10,10 @@ import java.nio.file.Path;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Difficulty;
@@ -30,6 +33,9 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The scenes {@code edit} and {@code check} don't measure anything, see {@link WorldCheck}.
  *
+ * <p>For measuring multiplayer, one game can host its world with {@code -Dbenchmark.host=<port>} for the duration of its
+ * scene, for example {@code idle}. Another one joins it with {@code -Dbenchmark.join=<port>}.
+ *
  * <p>This is deliberately independent of Neptunium itself, so that the same jar can measure the game without it.
  */
 public final class Benchmark {
@@ -46,6 +52,9 @@ public final class Benchmark {
 
 	/** Leaves out all draw calls, as if the GPU was infinitely fast. Only what happens on the CPU is measured then. */
 	public static final boolean SKIP_DRAWS = Boolean.getBoolean("benchmark.skipDraws");
+
+	private static final int HOST_PORT = Integer.getInteger("benchmark.host", 0);
+	private static final int JOIN_PORT = Integer.getInteger("benchmark.join", 0);
 
 	private enum State {
 		TITLE, LOADING, SETTLE, MEASURE, DONE
@@ -78,14 +87,27 @@ public final class Benchmark {
 			case TITLE -> {
 				if (minecraft.screen instanceof TitleScreen && minecraft.getOverlay() == null) {
 					enter(State.LOADING);
-					openWorld(minecraft);
+					if (JOIN_PORT == 0) {
+						openWorld(minecraft);
+					} else {
+						String address = "127.0.0.1:" + JOIN_PORT;
+						ConnectScreen.startConnecting(minecraft.screen, minecraft, ServerAddress.parseString(address),
+							new ServerData("benchmark", address, ServerData.Type.OTHER), false, null);
+					}
 				}
 			}
 			case LOADING -> {
 				if (minecraft.level != null && minecraft.player != null && minecraft.screen == null) {
 					setUpWorld(minecraft);
+					if (HOST_PORT != 0) {
+						// Only for the local test, the players of the benchmark don't have accounts.
+						minecraft.getSingleplayerServer().setUsesAuthentication(false);
+						LOGGER.info("HOSTING {}", minecraft.getSingleplayerServer().publishServer(GameType.CREATIVE, true, HOST_PORT));
+					}
+
 					startX = 8.0;
 					startZ = 8.0;
+					teleportOnServer(minecraft.player);
 					enter(State.SETTLE);
 				}
 			}
@@ -133,7 +155,11 @@ public final class Benchmark {
 
 	static void moveAway(LocalPlayer player) {
 		startZ += TELEPORT_DISTANCE;
-		hover(player, startX, startZ);
+		if (JOIN_PORT == 0) {
+			hover(player, startX, startZ);
+		} else {
+			teleportOnServer(player);
+		}
 	}
 
 	private static void startScene(LocalPlayer player) {
@@ -142,7 +168,18 @@ public final class Benchmark {
 		}
 	}
 
+	/** Other servers than the one in singleplayer don't let players move this far on their own. */
+	private static void teleportOnServer(LocalPlayer player) {
+		if (JOIN_PORT != 0) {
+			player.connection.sendCommand("tp @s " + startX + " " + FLY_HEIGHT + " " + startZ);
+		}
+	}
+
 	private static void hover(LocalPlayer player, double x, double z) {
+		if (JOIN_PORT != 0 && player.position().distanceToSqr(x, FLY_HEIGHT, z) > 100.0 * 100.0) {
+			return;
+		}
+
 		player.getAbilities().flying = true;
 		player.setDeltaMovement(0.0, 0.0, 0.0);
 		player.setPos(x, FLY_HEIGHT, z);

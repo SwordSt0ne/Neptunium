@@ -42,8 +42,12 @@ CPU, the game only got 2 cores and Java's basic compiler. Thread priorities were
 drawing itself was left out, so the results don't depend on the GPU. If your GPU is too slow for the game, this mod won't
 change that.
 
-**Where it doesn't help:** generating new terrain in singleplayer. That creates much more garbage than loading it. The
-garbage collector below does help with that.
+**Where it doesn't help:**
+
+- **Multiplayer:** with Sodium and Lithium, there was no measurable difference on a server in several runs. Most of the work
+  that Neptunium saves is done by the server that singleplayer runs in the background.
+- **Generating new terrain** in singleplayer. That creates much more garbage than loading it. The garbage collector below
+  does help with that.
 
 ## Recommended: change the garbage collector
 
@@ -69,7 +73,7 @@ memory.
 ## Installation
 
 Install [Fabric Loader](https://fabricmc.net/use/) 0.18.4 or newer and put the jar into your `mods` folder. Nothing else is
-required. Servers don't need it.
+required. Servers don't need it, and it works on servers without it.
 
 ## Compatibility
 

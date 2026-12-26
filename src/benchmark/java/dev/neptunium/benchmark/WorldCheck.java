@@ -13,6 +13,9 @@ import org.slf4j.LoggerFactory;
 /**
  * Makes sure that changes in chunks that were only just loaded are saved. The scene {@code edit} changes some of them
  * and moves away, so that they are unloaded. The scene {@code check} has to print the same lines after a restart.
+ *
+ * <p>The scene {@code furnace} places furnaces that never finish. The scene {@code cook} prints their progress after a
+ * restart and moves away. Running {@code cook} again has to continue from there.
  */
 final class WorldCheck {
 	private static final Logger LOGGER = LoggerFactory.getLogger("Neptunium Benchmark");
@@ -54,6 +57,24 @@ final class WorldCheck {
 				step++;
 				Benchmark.moveAway(minecraft.player);
 			}
+		} else if (scene.equals("furnace")) {
+			if (step == 0) {
+				step++;
+				forEach((index, pos) -> set(minecraft, pos, "furnace[lit=true]{cooking_total_time:30000s,lit_time_remaining:30000s,lit_total_time:30000s,"
+					+ "Items:[{Slot:0b,id:\"minecraft:raw_iron\",count:64}]}"));
+			} else if (step == 1 && seconds > LEAVE) {
+				step++;
+				Benchmark.moveAway(minecraft.player);
+			}
+		} else if (scene.equals("cook")) {
+			if (step == 0) {
+				step++;
+				printFurnaces(minecraft, "start");
+			} else if (step == 1 && seconds > LEAVE) {
+				step++;
+				printFurnaces(minecraft, "end");
+				Benchmark.moveAway(minecraft.player);
+			}
 		} else if (scene.equals("check") && step == 0) {
 			step++;
 			print(minecraft);
@@ -72,6 +93,19 @@ final class WorldCheck {
 				action.run(index++, new BlockPos(x * 16 + 15, Y, z * 16));
 			}
 		}
+	}
+
+	private static void printFurnaces(Minecraft minecraft, String when) {
+		MinecraftServer server = minecraft.getSingleplayerServer();
+		server.execute(() -> {
+			ServerLevel level = server.overworld();
+			StringBuilder progress = new StringBuilder();
+			forEach((index, pos) -> {
+				BlockEntity furnace = level.getBlockEntity(pos);
+				progress.append(' ').append(furnace == null ? "none" : furnace.saveWithoutMetadata(level.registryAccess()).getShortOr("cooking_time_spent", (short) -1));
+			});
+			LOGGER.info("COOK {}{}", when, progress);
+		});
 	}
 
 	private static void print(Minecraft minecraft) {

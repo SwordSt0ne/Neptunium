@@ -19,7 +19,7 @@ abstract class ClientLevelMixin {
 
 	@Inject(method = "pollLightUpdates", at = @At("HEAD"))
 	private void neptunium$beginFrame(CallbackInfo ci) {
-		this.neptunium$lightBudget.beginFrame();
+		this.neptunium$lightBudget.beginFrame(System.nanoTime());
 	}
 
 	/** The game stops when there is nothing left in the queue. */

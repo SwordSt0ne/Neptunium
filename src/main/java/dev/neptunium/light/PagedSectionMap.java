@@ -1,10 +1,15 @@
 package dev.neptunium.light;
 
+import it.unimi.dsi.fastutil.longs.Long2ObjectFunction;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.objects.ObjectCollection;
 import java.util.Arrays;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.BiFunction;
+import java.util.function.LongFunction;
 import net.minecraft.core.SectionPos;
 import org.jspecify.annotations.Nullable;
 
@@ -118,7 +123,120 @@ public final class PagedSectionMap<V> extends Long2ObjectOpenHashMap<V> {
 		this.entries = 0;
 	}
 
-	// The game doesn't use the following methods. They return snapshots, in case that another mod does.
+	// The game doesn't use the following methods, but other mods might. The regular map accesses its own arrays in them.
+
+	@Override
+	public V getOrDefault(long section, V defaultValue) {
+		return this.containsKey(section) ? this.get(section) : defaultValue;
+	}
+
+	@Override
+	public boolean containsValue(Object value) {
+		return this.values().contains(value);
+	}
+
+	@Override
+	public @Nullable V putIfAbsent(long section, V value) {
+		return this.containsKey(section) ? this.get(section) : this.put(section, value);
+	}
+
+	@Override
+	public boolean remove(long section, Object value) {
+		if (!this.containsKey(section) || !Objects.equals(this.get(section), value)) {
+			return false;
+		}
+
+		this.remove(section);
+		return true;
+	}
+
+	@Override
+	public boolean replace(long section, V oldValue, V newValue) {
+		if (!this.containsKey(section) || !Objects.equals(this.get(section), oldValue)) {
+			return false;
+		}
+
+		this.put(section, newValue);
+		return true;
+	}
+
+	@Override
+	public @Nullable V replace(long section, V value) {
+		return this.containsKey(section) ? this.put(section, value) : null;
+	}
+
+	@Override
+	public V computeIfAbsent(long section, LongFunction<? extends V> function) {
+		if (this.containsKey(section)) {
+			return this.get(section);
+		}
+
+		V value = function.apply(section);
+		this.put(section, value);
+		return value;
+	}
+
+	@Override
+	public @Nullable V computeIfAbsent(long section, Long2ObjectFunction<? extends V> function) {
+		if (this.containsKey(section)) {
+			return this.get(section);
+		} else if (!function.containsKey(section)) {
+			return null;
+		}
+
+		V value = function.get(section);
+		this.put(section, value);
+		return value;
+	}
+
+	@Override
+	public @Nullable V computeIfPresent(long section, BiFunction<? super Long, ? super V, ? extends V> function) {
+		V previous = this.get(section);
+		return previous == null ? null : this.putOrRemove(section, function.apply(section, previous));
+	}
+
+	@Override
+	public @Nullable V compute(long section, BiFunction<? super Long, ? super V, ? extends V> function) {
+		return this.putOrRemove(section, function.apply(section, this.get(section)));
+	}
+
+	@Override
+	public @Nullable V merge(long section, V value, BiFunction<? super V, ? super V, ? extends V> function) {
+		V previous = this.get(section);
+		return this.putOrRemove(section, previous == null ? value : function.apply(previous, value));
+	}
+
+	private @Nullable V putOrRemove(long section, @Nullable V value) {
+		if (value == null) {
+			this.remove(section);
+		} else {
+			this.put(section, value);
+		}
+
+		return value;
+	}
+
+	@Override
+	public void putAll(Map<? extends Long, ? extends V> map) {
+		map.forEach((section, value) -> this.put(section.longValue(), value));
+	}
+
+	@Override
+	public boolean trim() {
+		return true;
+	}
+
+	@Override
+	public boolean trim(int size) {
+		return true;
+	}
+
+	@Override
+	public int hashCode() {
+		return this.snapshot().hashCode();
+	}
+
+	// These return snapshots.
 
 	@Override
 	public FastEntrySet<V> long2ObjectEntrySet() {

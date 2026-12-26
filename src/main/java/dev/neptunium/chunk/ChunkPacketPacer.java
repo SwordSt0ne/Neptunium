@@ -22,7 +22,7 @@ public final class ChunkPacketPacer {
 	}
 
 	public static void beginFrame() {
-		BUDGET.beginFrame();
+		BUDGET.beginFrame(System.nanoTime());
 		handlingChunk = false;
 	}
 

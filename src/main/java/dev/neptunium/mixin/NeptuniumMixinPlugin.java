@@ -1,5 +1,6 @@
 package dev.neptunium.mixin;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
@@ -8,7 +9,7 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /** Allows to turn off single features for troubleshooting, for example {@code -Dneptunium.disable=Util,ClientLevel}. */
 public final class NeptuniumMixinPlugin implements IMixinConfigPlugin {
-	private static final Set<String> DISABLED = Set.of(System.getProperty("neptunium.disable", "").split(","));
+	private static final Set<String> DISABLED = Set.copyOf(Arrays.asList(System.getProperty("neptunium.disable", "").trim().split("\\s*,\\s*")));
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
